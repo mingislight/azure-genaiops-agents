@@ -120,6 +120,11 @@ def upload_dataset() -> str:
             # Any other upload error is unexpected — re-raise so main() catches it
             raise
 
+    if data_id is None:
+        raise RuntimeError(
+            f"Foundry returned no ID for dataset '{dataset_name}' (v{dataset_version})."
+        )
+
     print(f"  Dataset ID: {data_id}")
     return data_id
 
@@ -198,7 +203,7 @@ def create_evaluation_definition():
     eval_object = client.evals.create(
         name="Trail Guide Quality Evaluation",
         data_source_config=data_source_config,
-        testing_criteria=testing_criteria,
+        testing_criteria=testing_criteria,  # pyright: ignore[reportArgumentType]
     )
 
     print(f"\n✓ Evaluation definition created")
@@ -396,8 +401,9 @@ def retrieve_and_display_results(eval_object, run):
     print(f"  Commit this file so the GitHub Actions workflow can read it.")
 
     # Emit report_url as a GitHub Actions step output when running in CI
+    base_url = (endpoint or "").rstrip("/")
     report_url = getattr(run, "report_url", None) or (
-        f"{endpoint.rstrip('/')}/evaluations/{eval_object.id}/runs/{run.id}"
+        f"{base_url}/evaluations/{eval_object.id}/runs/{run.id}"
     )
     github_output = os.environ.get("GITHUB_OUTPUT")
     if github_output:
