@@ -427,3 +427,4 @@ src/agents/fitness_trainer/training_draft.json
 .claude/skills/developing-with-streamlit
 .DS_Store
 .DS_Store
+src/agents/fitness_trainer/training_*.json
