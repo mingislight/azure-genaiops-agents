@@ -420,3 +420,10 @@ FodyWeavers.xsd
 *.msm
 *.msp
 .azure
+src/agents/fitness_trainer/*.xlsx
+src/agents/fitness_trainer/training_log.json
+src/agents/fitness_trainer/training_draft.json
+.agents/skills/developing-with-streamlit
+.claude/skills/developing-with-streamlit
+.DS_Store
+.DS_Store
