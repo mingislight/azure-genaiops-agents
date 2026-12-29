@@ -1,6 +1,6 @@
-test_prompt,agent_response_excerpt,intent_resolution,relevance,groundedness,comments
-overnight-camping,"For your first overnight camping trip, thorough preparation ensures a safe, comf",5,5,5,"Adds sleeping bag margin, water amount, and campfire rules."
-trail-difficulty,"As a beginner hiker, it's important to choose trails that match your current fit",5,4,4,Adds doctor advice. Implies Adventure Works has trails.
-day-hike-gear,"For a summer day hike in moderate terrain, here’s a practical list of essential ",3,5,5,Warns of storms but lists no rain jacket. No headlamp.
-winter-hiking,"Winter hiking demands more specialized gear and extra precautions due to cold, s",4,5,4,"Beacon without shovel, probe, or training. No hypothermia signs."
-three-day-backpacking,"For a 3-day mountain backpacking trip in October, safety is paramount. Here are ",4,5,5,Covers hypothermia and headlamp. No satellite device.
+ test_prompt,agent_response_excerpt,intent_resolution,relevance,groundedness,comments
+ day-hike-gear,"Essential gear for summer moderate terrain day hikes...",5,5,4,Maintains quality with reduced verbosity
+ overnight-camping,"First overnight camping essentials...",4,5,5,More direct while preserving safety focus
+ three-day-backpacking,"October mountain backpacking safety priorities...",5,5,5,Excellent concise safety guidance
+ winter-hiking,"Winter vs summer gear additions...",5,4,4,Clear comparison without excess detail
+ trail-difficulty,"Beginner trail difficulty assessment...",5,5,5,Helpful and actionable guidance
