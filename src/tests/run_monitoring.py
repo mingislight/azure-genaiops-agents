@@ -26,7 +26,7 @@ load_dotenv()
 
 project_endpoint = os.environ["AZURE_AI_PROJECT_ENDPOINT"]
 openai_endpoint = os.environ["AZURE_OPENAI_ENDPOINT"]
-model_name = os.getenv("MODEL_NAME", "gpt-5.1")
+model_name = os.getenv("MODEL_NAME", "gpt-4.1-mini")
 
 # Connect to Azure AI Project and retrieve Application Insights connection string
 project_client = AIProjectClient(
@@ -34,7 +34,6 @@ project_client = AIProjectClient(
     credential=DefaultAzureCredential(),
 )
 connection_string = project_client.telemetry.get_application_insights_connection_string()
-print(f"[DEBUG] Connection string: {connection_string}")
 
 # Set as env var so all SDK components can discover it automatically
 os.environ["APPLICATIONINSIGHTS_CONNECTION_STRING"] = connection_string
