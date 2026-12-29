@@ -9,6 +9,7 @@ import re
 import time
 from datetime import date
 from html import escape
+from urllib.parse import quote
 
 import streamlit as st
 from streamlit import config
@@ -18,9 +19,22 @@ import trainer
 
 load_dotenv()
 DRAFT_FILE = trainer.HERE / f"training_draft_{trainer.load_settings()['program']}.json"  # today's ticks and check-in survive a phone lock
-st.set_page_config(page_title="My Trainer", page_icon="🏋️", layout="centered")
+st.set_page_config(page_title="Ming's Trainer", page_icon=str(trainer.HERE / "ming_logo.png"), layout="centered")
 
 LOOK = {"jump": "Jump", "bbb": "BBB", "wod": "CrossFit", "strong": "Strongman"}  # short names
+
+# Ming's logo as a shape, so it can take the color of each theme.
+LOGO = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="42 374 1170 577"><path d="M305 392Q305 374 323 '
+        '374H472Q482 374 488 384L627 615 766 384Q772 374 782 374H931Q949 374 949 392V900H801V580L636 869Q627 882 '
+        '618 869L453 580V900H305Z"/><rect x="262" y="883" width="235" height="68" rx="15"/><rect x="757" y="883" '
+        'width="235" height="68" rx="15"/><rect x="240" y="647" width="70" height="52"/><rect x="944" y="647" '
+        'width="70" height="52"/><rect x="141" y="478" width="104" height="393" rx="27"/><rect x="1009" y="478" '
+        'width="104" height="393" rx="27"/><rect x="42" y="548" width="82" height="252" rx="27"/><rect x="1130" '
+        'y="548" width="82" height="252" rx="27"/></svg>')
+
+# Shown at the top of every BBB workout: (name, details)
+BBB_WARMUP = [("Jump rope", "10 minutes"),
+              ("Foam roller / abs roller", "5 minutes. Foam roll lats, groin, IT band, shoulders, back, lower back, and calves")]
 
 # One theme per program. head = title block, main = buttons and big plates, alt = 35 lb plate.
 THEMES = {
@@ -54,10 +68,13 @@ def use_theme(name):
             config.set_option(key, value)
         st.rerun()
     colors = "".join(f"--{k.replace('_', '-')}: {v};" for k, v in theme.items() if k != "base")
-    st.html("<style>:root {" + colors + "}" + CSS + "</style>")
+    logo = f"--logo: url('data:image/svg+xml,{quote(LOGO)}');"
+    st.html("<style>:root {" + colors + logo + "}" + CSS + "</style>")
 
 
 CSS = """
+.stApp {background: var(--bg)}
+[data-stale="true"] {opacity: 1 !important; transition: none !important}  /* no fading between programs */
 .stMainBlockContainer {max-width: 34rem;
     padding: 0 max(1rem, env(safe-area-inset-right)) calc(4rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left))}
 .top h1, .set b {font-family: "Barlow Condensed", Barlow, sans-serif}
@@ -70,7 +87,17 @@ CSS = """
 .top p {margin: 0; font-size: 1rem; line-height: 1.4}
 .track {height: 10px; background: var(--track); margin-top: .9rem}
 .track div {height: 100%; background: var(--fill)}
-.top .count {margin-top: .4rem; font-weight: 600}
+.top .foot {display: flex; justify-content: space-between; align-items: center; margin-top: .5rem; font-weight: 600}
+.logo {display: block; aspect-ratio: 1170 / 577; background: currentColor;
+       -webkit-mask: var(--logo) center/contain no-repeat; mask: var(--logo) center/contain no-repeat}
+.logo.small {width: 3.6rem}
+.logo.big {width: min(15rem, 62vw); margin: .8rem 0 1.4rem}
+h2.group {font-family: "Barlow Condensed", Barlow, sans-serif; font-size: 1.9rem; font-weight: 700; line-height: 1.1;
+          margin: 0; padding: .3rem 0 0}
+h2.group.next {margin-top: 2.5rem; padding-top: 1.1rem; border-top: 5px solid var(--main)}
+.warm {list-style: none; margin: .5rem 0 1.4rem; padding: .2rem 0 .2rem 1rem; border-left: 6px solid var(--edge)}
+.warm li {margin: 0; padding: .3rem 0; font-size: 1.05rem; line-height: 1.4}
+.warm b {display: block; font-size: 1.2rem}
 .how {font-size: 1.05rem; margin: 0 0 .15rem 1.55rem}
 .note {font-size: .95rem; color: var(--muted); margin: 0 0 .15rem 1.55rem}
 .set {display: grid; grid-template-columns: 5.4rem minmax(0, 1fr); align-items: center; margin-left: 1.55rem; min-height: 54px}
@@ -112,7 +139,7 @@ button[kind="primaryFormSubmit"], button[kind="primaryFormSubmit"] p {color: var
 }
 @media (min-width: 800px) {  /* tablets, sideways phones, and computers: two columns */
   .stMainBlockContainer {max-width: 62rem}
-  .st-key-list {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.5rem; align-items: start}
+  [class*="st-key-group-"] {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.5rem; align-items: start}
   .st-key-coach, .st-key-finish {max-width: 34rem}
 }
 """
@@ -145,11 +172,13 @@ def plates_html(weight, units):
     return f'<div class="bar" role="img" aria-label="Each side: {", ".join(names)}">{drawn}</div>'
 
 
-def header(title, lines, done=None, total=0):
+def header(title, lines, done=None, total=0, big_logo=False):
     track = "" if done is None else (f'<div class="track"><div style="width:{100 * done / max(total, 1):.0f}%"></div></div>'
-                                     f'<p class="count">{done} of {total} done</p>')
+                                     f'<div class="foot"><span>{done} of {total} done</span>'
+                                     '<span class="logo small" role="img" aria-label="Ming logo"></span></div>')
+    logo = '<span class="logo big" role="img" aria-label="Ming logo"></span>' if big_logo else ""
     size = ' class="long"' if len(title) > 16 else ' class="mid"' if len(title) > 13 else ""
-    return (f'<div class="top"><h1{size}>{escape(title)}</h1>'
+    return (f'<div class="top">{logo}<h1{size}>{escape(title)}</h1>'
             + "".join(f"<p>{escape(x)}</p>" for x in lines) + track + "</div>")
 
 
@@ -162,7 +191,7 @@ def require_pin():
     if not pin:
         st.error("Phone access is off. Add TRAINER_PIN to your .env file, then restart the app.")
         st.stop()
-    st.html(header("My Trainer", ["Enter your PIN to open today's workout."]))
+    st.html(header("Ming's Trainer", ["Enter your PIN to open today's workout."], big_logo=True))
     with st.form("pin"):
         typed = st.text_input("PIN", type="password")
         if st.form_submit_button("Unlock", width="stretch"):
@@ -187,27 +216,17 @@ def save_draft(draft):
     DRAFT_FILE.write_text(json.dumps(draft, indent=2))
 
 
-@st.cache_resource
-def agent_client():
-    return trainer.foundry().get_openai_client()
-
-
 def ask_coach(draft, message, label=None):
-    """Send one message to the Foundry agent and keep the reply in the draft."""
+    """Send one message to the coach and keep the reply in the draft."""
     try:
         with st.spinner("Your coach is thinking..."):
-            client = agent_client()
-            if not draft["chat_id"]:
-                draft["chat_id"] = client.conversations.create().id
-            reply = client.responses.create(
-                conversation=draft["chat_id"], input=message,
-                extra_body={"agent_reference": {"name": trainer.AGENT_NAME, "type": "agent_reference"}})
+            text = trainer.ask(draft, message)
     except (Exception, SystemExit) as error:
-        st.error(f"The coach isn't available, but your session below still works. Details: {error}")
+        st.error(f"The coach isn't available, but your workout still works. {error}")
         return False
     if label:
         draft["messages"].append({"role": "user", "text": label})
-    draft["messages"].append({"role": "assistant", "text": reply.output_text})
+    draft["messages"].append({"role": "assistant", "text": text})
     save_draft(draft)
     return True
 
@@ -217,19 +236,60 @@ if "saved" in st.session_state:
     st.success(st.session_state.pop("saved"))
 
 # 0. Program switch. Each program keeps its own place, ticks, and check-in.
+def save_choice(name):
+    """Runs before the page is drawn, so a switch draws the page only once."""
+    value, new = st.session_state[name], trainer.load_settings()
+    if value is None:  # tapped the program that is already open
+        return
+    if name == "program":
+        new["program"] = value
+    elif name == "level":
+        new["wod"]["level"] = value
+    else:
+        new["strong"]["source"] = value
+    trainer.save_settings(new)
+
+
+def skip_archive():
+    new = trainer.load_settings()
+    new["strong"]["archive_index"] += 1
+    trainer.save_settings(new)
+
+
 settings = trainer.load_settings()
-names = list(trainer.PROGRAMS)
-top = st.empty()  # filled in once today's session is known
-top.html(header(trainer.PROGRAMS[settings["program"]], []))
-choice = st.segmented_control("Program", names, default=settings["program"], format_func=lambda k: LOOK[k],
-                              label_visibility="collapsed", width="stretch") or settings["program"]
-if choice != settings["program"]:
-    settings["program"] = choice
-    trainer.save_settings(settings)
-    st.rerun()
+choice, session, draft, problem = settings["program"], None, None, ""
+ready = choice != "bbb" or trainer.bbb_ready(settings)
+if ready:  # load the workout first, so the header is right the first time
+    try:
+        setup, session = trainer.next_session()
+        draft = load_draft(session["week"], session["day"])
+        if draft["checkin"]:
+            setup, session = trainer.next_session(draft["checkin"]["pain"])
+    except SystemExit as message:
+        session, problem = None, str(message)
+    except Exception as error:  # a surprise in a file or website must not blank the page
+        session, problem = None, f"This workout couldn't be opened. Try another program. Details: {error}"
+
+
+def page_header(done_count):
+    if not session:
+        return header(trainer.PROGRAMS[choice], [])
+    active = sum(1 for x in session["exercises"] if not x.get("skip"))
+    lines = [session["phase"]] + ([] if choice == "bbb" else [trainer.describe(setup)])
+    return header(session["title"], lines, done_count, active)
+
+
+def count_done():
+    return sum(1 for i, x in enumerate(session["exercises"]) if i in draft["done"] and not x.get("skip"))
+
+
+top = st.html(page_header(count_done() if session else 0))  # updated in place, so it never blinks
+st.session_state["program"] = choice
+st.segmented_control("Program", list(trainer.PROGRAMS), key="program", on_change=save_choice, args=("program",),
+                     format_func=lambda k: LOOK[k], label_visibility="collapsed", width="stretch")
 
 if choice == "bbb":
-    ready, bbb = trainer.bbb_ready(settings), settings["bbb"]
+    bbb = settings["bbb"]
     with st.expander("BBB settings", expanded=not ready):
         with st.form("bbb", border=False):
             st.caption("Enter tested one-rep maxes from before Month 1. The app uses 90% as your training max "
@@ -249,33 +309,19 @@ if choice == "bbb":
         st.stop()
 
 if choice == "wod":
-    level = st.radio("Level", trainer.WOD_LEVELS, horizontal=True,
-                     index=trainer.WOD_LEVELS.index(settings["wod"]["level"]))
-    if level != settings["wod"]["level"]:
-        settings["wod"]["level"] = level
-        trainer.save_settings(settings)
-        st.rerun()
+    st.session_state["level"] = settings["wod"]["level"]
+    st.radio("Level", trainer.WOD_LEVELS, horizontal=True, key="level", on_change=save_choice, args=("level",))
 
 if choice == "strong":
-    strong, sources = settings["strong"], list(trainer.STRONG_SOURCES)
-    source = st.radio("Workouts", sources, index=sources.index(strong["source"]), format_func=trainer.STRONG_SOURCES.get)
-    if source != strong["source"]:
-        strong["source"] = source
-        trainer.save_settings(settings)
-        st.rerun()
-    if source == "archive" and st.button("Skip to the next archive workout", width="stretch"):
-        strong["archive_index"] += 1
-        trainer.save_settings(settings)
-        st.rerun()
+    st.session_state["source"] = settings["strong"]["source"]
+    st.radio("Workouts", list(trainer.STRONG_SOURCES), format_func=trainer.STRONG_SOURCES.get, key="source",
+             on_change=save_choice, args=("source",))
+    if settings["strong"]["source"] == "archive":
+        st.button("Skip to the next archive workout", width="stretch", on_click=skip_archive)
 
-try:
-    setup, session = trainer.next_session()
-    draft = load_draft(session["week"], session["day"])
-    if draft["checkin"]:
-        setup, session = trainer.next_session(draft["checkin"]["pain"])
-except SystemExit as message:
-    st.info(str(message))
-    if choice in ("jump", "bbb") and ("logged" in str(message) or "finished" in str(message)):
+if not session:
+    st.info(problem)
+    if choice in ("jump", "bbb") and ("logged" in problem or "finished" in problem):
         if st.button("Start this program again"):
             settings["runs"][choice] += 1
             trainer.save_settings(settings)
@@ -289,43 +335,50 @@ workout_tab, coach_tab, finish_tab = st.tabs(["Workout", "Coach", "Finish"], wid
 
 with workout_tab:
     # 1. Session
-    if not draft["checkin"]:
+    if choice == "bbb":
+        st.html('<h2 class="group">Warm up</h2><ul class="warm">'
+                + "".join(f"<li><b>{escape(name)}</b>{escape(detail)}</li>" for name, detail in BBB_WARMUP) + "</ul>")
+    elif not draft["checkin"]:
         st.caption("Not sure if you're ready today? Open Coach and check in first.")
-    elif choice != "jump" and draft["checkin"]["pain"] >= trainer.PAIN_LIMIT:
+    if choice != "jump" and draft["checkin"] and draft["checkin"]["pain"] >= trainer.PAIN_LIMIT:
         st.warning("You reported pain. Skip any movement that hurts, and do not push through it.")
     done, drew_plates = [], False
-    with st.container(key="list"):
-        for i, x in enumerate(session["exercises"]):
-            name = x["exercise"][0].upper() + x["exercise"][1:]
-            with st.container(key=f"ex-{i}"):
-                if x.get("skip"):
-                    st.html(f'<p class="skip"><s>{escape(name)}</s><br>Skip: {escape(x["skip"])}</p>')
-                    continue
-                if st.checkbox(name, value=i in draft["done"],
-                               key=f"{choice}-{settings['runs'][choice]}-{session['week']}-{session['day']}-{i}"):
-                    done.append(i)
-                if x["exercise"] == "Workout of the Day":
-                    st.html(f'<div class="wod">{escape(x["sets"])}</div>')
-                    if x["notes"]:
-                        st.caption(x["notes"])
-                    st.link_button("See the original post", session["source"], width="stretch")
-                    continue
-                detail = f'<p class="how">{escape(x["sets"])}</p>' if x["sets"] else ""
-                detail += f'<p class="note">{escape(x["notes"])}</p>' if x["notes"] else ""
-                for weight, label in set_rows(x.get("weight", "")):
-                    picture = plates_html(weight, setup["units"])
-                    drew_plates = drew_plates or bool(picture)
-                    detail += f'<div class="set"><div><b>{weight:g}</b><span>{label or setup["units"]}</span></div>{picture}</div>'
-                if detail:
-                    st.html(detail)
+    numbered = list(enumerate(session["exercises"]))
+    for g, title in enumerate(dict.fromkeys(x.get("group") for _, x in numbered)):
+        if title:
+            st.html(f'<h2 class="group{" next" if g else ""}">{escape(title)}</h2>')
+        with st.container(key=f"group-{g}"):
+            for i, x in (pair for pair in numbered if pair[1].get("group") == title):
+                name = x["exercise"][0].upper() + x["exercise"][1:]
+                with st.container(key=f"ex-{i}"):
+                    if x.get("skip"):
+                        st.html(f'<p class="skip"><s>{escape(name)}</s><br>Skip: {escape(x["skip"])}</p>')
+                        continue
+                    if st.checkbox(name, value=i in draft["done"],
+                                   key=f"{choice}-{settings['runs'][choice]}-{session['week']}-{session['day']}-{i}"):
+                        done.append(i)
+                    if x["exercise"] == "Workout of the Day":
+                        st.html(f'<div class="wod">{escape(x["sets"])}</div>')
+                        if x["notes"]:
+                            st.caption(x["notes"])
+                        st.link_button("See the original post", session["source"], width="stretch")
+                        continue
+                    detail = f'<p class="how">{escape(x["sets"])}</p>' if x["sets"] else ""
+                    detail += f'<p class="note">{escape(x["notes"])}</p>' if x["notes"] else ""
+                    for weight, label in set_rows(x.get("weight", "")):
+                        picture = plates_html(weight, setup["units"])
+                        drew_plates = drew_plates or bool(picture)
+                        detail += f'<div class="set"><div><b>{weight:g}</b><span>{label or setup["units"]}</span></div>{picture}</div>'
+                    if detail:
+                        st.html(detail)
     if drew_plates:
         bar = "20 kg" if str(setup["units"]).lower().startswith("kg") else "45 lb"
         st.caption(f"Weights are in {setup['units']} and include a {bar} bar. The plates shown go on each side.")
     if done != draft["done"]:
         draft["done"] = done
         save_draft(draft)
+        top.html(page_header(len(done)))
     active = sum(1 for x in session["exercises"] if not x.get("skip"))
-    top.html(header(session["title"], [session["phase"]] + ([] if choice == "bbb" else [trainer.describe(setup)]), len(done), active))
 
 with coach_tab, st.container(key="coach"):
     # 2. Check-in
@@ -338,7 +391,7 @@ with coach_tab, st.container(key="coach"):
             mma = st.text_input("MMA yesterday, today, or tomorrow?", old.get("mma", ""))
             if st.form_submit_button("Get today's overview", type="primary", width="stretch"):
                 draft["checkin"] = {"sleep_hours": sleep, "soreness": soreness, "pain": pain, "mma": mma or "none"}
-                draft["messages"], draft["chat_id"] = [], None
+                draft["messages"], draft["chat_id"], draft["history"] = [], None, []
                 save_draft(draft)
                 setup, session = trainer.next_session(pain)
                 data = {"date": draft["date"], "setup": setup, "session": session,

@@ -37,7 +37,9 @@ PROGRAMS = {"jump": "Explosive training (jumping)", "bbb": "5/3/1 BBB 3-month ch
 STRONG_SITE = "https://strongmanwod.wordpress.com/category/"
 STRONG_SOURCES = {"new": "New workout every day", "archive": "Rob's archive (2011 to 2016)"}
 WOD_LEVELS = ["Rx", "Intermediate", "Beginner"]
-JUMP_PRESS_531 = False  # True swaps the workbook's overhead press sets for 5/3/1 sets
+JUMP_PRESS_531 = True  # False brings back the workbook's own overhead press sets
+UPPER_BODY = {"lu raises", "overhead press", "overhead pause press", "weighted muscle-ups", "muscle-ups", "handstand walk",
+              "one arm chin ups", "DB chest press", "seal DB row", "push-ups", "one arm BW row"}
 
 # BBB follows the "3 Month Challenge" on blackironbeast.com: 5x10 uses the paired lift,
 # weights round up, and the light week keeps the 5x10 sets.
@@ -171,7 +173,9 @@ def build_bbb(settings, setup, week, day):
     weight = round_up(bbb_training_max(settings, setup, pair, month) * percent, step)
     items.append({"exercise": f"{BBB_NAMES[pair]} BBB sets", "sets": f"5x10 at {percent:.0%} of {BBB_NAMES[pair]} training max",
                   "weight": f"{weight:g} {units} x 10, 5 sets", "notes": "same weight for all 5 sets"})
-    items += [{"exercise": e, "sets": v, "notes": ""} for e, v in BBB_ACCESSORY[lift]]
+    for x in items:
+        x["group"] = "Main work and BBB sets"
+    items += [{"exercise": e, "sets": v, "notes": "", "group": "Accessory work"} for e, v in BBB_ACCESSORY[lift]]
     return {"program": PROGRAMS["bbb"], "title": f"Week {week}, Day {day}", "week": week, "day": day,
             "phase": f"Month {month}, {wave}: {name}", "exercises": items}
 
@@ -324,11 +328,11 @@ def build_session(book, setup, week, day, rows, pain=0):
     for _, name, sets, low, high, _, _, details in rows:
         item = {"exercise": name, "sets": sets or "", "notes": details or ""}
         if JUMP_PRESS_531 and name in ("overhead press", "overhead pause press") and week in PRESS_WEEKS:
-            tm = round_to(setup["press"] * 0.9, step)
-            wave = PRESS_WEEKS[week]
-            item["sets"] = "5/3/1 " + wave
-            item["weight"] = ", ".join(f"{round_to(tm * p, step)} {units} x {n}" for p, n in WAVES[wave])
-            item["notes"] = f"training max {tm} {units}"
+            tm, wave = setup["press"] * 0.9, PRESS_WEEKS[week]
+            item["sets"] = "5/3/1 light week" if wave == "light week" else f"5/3/1, {wave}"
+            item["weight"] = ", ".join(f"{round_up(tm * p, step):g} {units} x {n}" for p, n in WAVES[wave])
+            item["notes"] = f"training max {tm:g} {units}" + (
+                "" if wave == "light week" else ". On the + set, do extra clean reps and stop 1 or 2 short of failure")
         elif isinstance(low, (int, float)):
             top = setup["press"] if "overhead" in name else setup["squat"]
             weights = [str(round_to(top * p, step)) for p in (low, high) if isinstance(p, (int, float))]
@@ -336,6 +340,10 @@ def build_session(book, setup, week, day, rows, pain=0):
         if pain >= PAIN_LIMIT and any(w in name for w in IMPACT_WORDS):
             item["skip"] = f"pain {pain}/10, no impact work today"
         items.append(item)
+    has_531 = any(str(x["sets"]).startswith("5/3/1") for x in items)
+    for x in items:
+        x["group"] = ("Upper body 5/3/1" if has_531 else "Upper body") if x["exercise"] in UPPER_BODY else "Lower body and jumps"
+    items.sort(key=lambda x: x["group"] != "Lower body and jumps")  # keeps the workbook order inside each group
     return {"program": PROGRAMS["jump"], "title": f"Week {week}, Day {day}", "week": week, "day": day,
             "phase": book[f"Week {week}"]["A2"].value, "exercises": items}
 
@@ -392,7 +400,11 @@ def add_log(session, **fields):
 def show(setup, session):
     print(f"\n{session['program']}\n{session['title']}: {session['phase']}")
     print(describe(setup) + "\n")
+    group = None
     for i, x in enumerate(session["exercises"], 1):
+        if x.get("group") != group:
+            group = x.get("group")
+            print(("\n" if i > 1 else "") + group)
         if x.get("skip"):
             print(f"{i:>2}. SKIP {x['exercise']}: {x['skip']}")
             continue
