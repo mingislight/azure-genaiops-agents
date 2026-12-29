@@ -1,6 +1,6 @@
 test_prompt,agent_response_excerpt,intent_resolution,relevance,groundedness,depth,comments
- day-hike-gear,"For summer day hikes on moderate terrain...",4,4,4,3,Good coverage but less detailed than GPT-5.1 baseline
- overnight-camping,"First overnight camping essentials include...",4,4,4,3,Solid advice, slightly less nuanced
- three-day-backpacking,"October mountain safety priorities...",4,4,4,4,Good safety guidance, concise
- winter-hiking,"Winter hiking requires additional gear...",4,4,4,3,Clear comparison, adequate detail
- trail-difficulty,"To assess trail difficulty as a beginner...",4,4,4,4,Practical framework provided
+overnight-camping,"Response(id='resp_0bc5cc615306ac21006b33e8d4b3f08190a75e425eeec10752', created_a",,,,,
+trail-difficulty,"Response(id='resp_0f2c344b93de1604006b33e8db05b48190b19657b73bf03b38', created_a",,,,,
+day-hike-gear,"Response(id='resp_0e4c67981a7ecec4006b33e8e447108190bf99572cef92f159', created_a",,,,,
+winter-hiking,"Response(id='resp_06f8d2ee51a378af006b33e8edb09481909371402f97a5ea56', created_a",,,,,
+three-day-backpacking,"Response(id='resp_098dde07d9e6a947006b33e8f8edd081908ec0d170a30701be', created_a",,,,,
