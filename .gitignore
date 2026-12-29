@@ -428,3 +428,4 @@ src/agents/fitness_trainer/training_draft.json
 .DS_Store
 .DS_Store
 src/agents/fitness_trainer/training_*.json
+.vscode/
